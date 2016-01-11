@@ -11,9 +11,8 @@ __base="$(basename ${__file} .sh)"
 
 SRC="src/index.js"
 OUT="${OUT:-uppy.js}"
-
 OUTDIR="dist"
-TRANSFORMS="[ babelify ]"
+
 FLAGS="-t [ babelify ] --standalone Uppy"
 
 mkdir -p "${OUTDIR}"
