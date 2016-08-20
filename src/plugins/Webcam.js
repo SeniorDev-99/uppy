@@ -1,5 +1,6 @@
 import Plugin from './Plugin'
 import html from '../core/html'
+import {dataURItoFile} from '../core/Utils'
 
 /**
  * Webcam
@@ -27,8 +28,6 @@ export default class Webcam extends Plugin {
     this.updateState = this.updateState.bind(this)
 
     this.render = this.render.bind(this)
-    this.renderRecordButton = this.renderRecordButton.bind(this)
-
 
     // Camera controls
     this.startWebcam = this.startWebcam.bind(this)
@@ -36,6 +35,7 @@ export default class Webcam extends Plugin {
     this.startRecording = this.startRecording.bind(this)
     this.stopRecording = this.stopRecording.bind(this)
     this.takeSnapshot = this.takeSnapshot.bind(this)
+    this.generateImage = this.generateImage.bind(this)
 
     // Stream getting callbacks
     this.onGotStream = this.onGotStream.bind(this)
@@ -74,7 +74,7 @@ export default class Webcam extends Plugin {
     let { video, videoStream } = this
 
     this.updateState({
-      running: false
+      cameraReady: false
     })
 
     if (videoStream) {
@@ -110,8 +110,9 @@ export default class Webcam extends Plugin {
    * @param  {MediaStream} stream user media stream
    */
   onGotStream (stream) {
+    console.log('Got stream!')
     this.updateState({
-      running: true
+      cameraReady: true
     })
     this.videoStream = stream
     this.mediaRecorder = new window.MediaRecorder(stream)
@@ -210,16 +211,46 @@ export default class Webcam extends Plugin {
   /**
    * Takes a snapshot and displays it in a canvas.
    */
-  takeSnapshot () {
-    const { video, canvas } = this
-
+  generateImage (video, canvas, opts) {
     canvas.width = video.videoWidth
     canvas.height = video.videoHeight
     canvas.getContext('2d').drawImage(video, 0, 0)
+
+    var dataUrl = canvas.toDataURL(opts.mimeType)
+
+    var file = dataURItoFile(dataUrl, {
+      name: opts.name
+    })
+
+    return {
+      dataUrl: dataUrl,
+      data: file,
+      type: opts.mimeType
+    }
+  }
+
+  takeSnapshot () {
+    const {video, canvas, generateImage} = this
+    const opts = {
+      name: `webcam-${Date.now()}.jpg`,
+      mimeType: 'image/jpeg'
+    }
+
+    var image = generateImage(video, canvas, opts)
+
+    const tagFile = {
+      source: this.id,
+      name: opts.name,
+      data: image.data,
+      type: opts.type
+    }
+
+    this.core.emitter.emit('file-add', tagFile)
   }
 
   render (state) {
-    // if (!state.captureMethod) {
+    console.log('RENDER METHOD')
+    // if (!state.webcam.cameraReady) {
     //   return this.renderMenu(state.webcam)
     // }
 
@@ -229,8 +260,8 @@ export default class Webcam extends Plugin {
   renderMenu (state) {
     return html`
       <div>
-        <button>Video</button>
-        <button>Screenshot</button>
+        <h1>Please allow access to your camera</h1>
+        <span>You have been prompted to allow camera access from this site. In order to take pictures with your camera you must approve this request.</span>
       </div>
     `
   }
@@ -238,52 +269,46 @@ export default class Webcam extends Plugin {
   renderPlayer (state) {
     return html`
       <div>
-        <video class='UppyWebcam-video' autoplay></video>
+        <div class='UppyWebcam-videoContainer'>
+          <video class='UppyWebcam-video' autoplay></video>
+        </div>
+        <div class='UppyWebcam-buttonContainer'>
+          <button class="UppyButton--circular UppyButton--blue UppyButton--sizeM UppyDashboard-upload"
+            type="button"
+            title="Take a snapshot"
+            aria-label="Take a snapshot"
+            onclick=${this.takeSnapshot}>
+        </div>
         <canvas class='UppyWebcam-canvas'></canvas>
-        ${this.renderRecordButton(state)}
-        <button
-          class='UppyWebcam-startBtn'
-          onclick=${this.startWebcam}
-          disabled=${state.running}>
-          Start
-        </button>
-        <button
-          class='UppyWebcam-stopBtn'
-          onclick=${this.stopWebcam}
-          disabled=${!state.running && !state.recording}>Stop</button>
-        <button
-          class='UppyWebcam-snapshotBtn'
-          onclick=${this.takeSnapshot}
-          disabled=${!state.running}>Snapshot</button>
       </div>
     `
   }
 
-  renderRecordButton (state) {
-    if (!state.recording) {
-      return html`
-        <button
-          class='UppyWebcam-recordBtn'
-          onclick=${this.startRecording}
-          disabled=${!state.running}>
-          Start Recording
-        </button>
-      `
-    }
+  // renderRecordButton (state) {
+  //   if (!state.recording) {
+  //     return html`
+  //       <button
+  //         class='UppyWebcam-recordBtn'
+  //         onclick=${this.startRecording}
+  //         disabled=${!state.running}>
+  //         Start Recording
+  //       </button>
+  //     `
+  //   }
 
-    return html`
-      <button
-        class='UppyWebcam-stopRecordBtn'
-        onclick=${this.stopRecording}
-        disabled=${!state.running && !state.recording}>
-        Stop Recording
-      </button>
-    `
-  }
+  //   return html`
+  //     <button
+  //       class='UppyWebcam-stopRecordBtn'
+  //       onclick=${this.stopRecording}
+  //       disabled=${!state.running && !state.recording}>
+  //       Stop Recording
+  //     </button>
+  //   `
+  // }
 
   focus () {
     const firstInput = document.querySelector(`${this.target} .UppyDummy-firstInput`)
-
+    console.log('focus')
     // only works for the first time if wrapped in setTimeout for some reason
     // firstInput.focus()
     setTimeout(function () {
@@ -296,7 +321,7 @@ export default class Webcam extends Plugin {
   install () {
     this.core.setState({
       webcam: {
-        running: false
+        cameraReady: false
       }
     })
 
