@@ -1,7 +1,7 @@
 ---
-title: "Contributing Guidelines"
-type: guide
-order: 3
+title: "Contributing"
+type: docs
+order: 4
 ---
 
 ## Uppy Development
@@ -57,15 +57,13 @@ And open <http://0.0.0.0:4000/examples/multipart/index.html> in your webbrowser.
 
 Unit tests can be run with:
 
-```npm run test:unit```
+`npm run test:unit`
 
 For acceptance (or end to end) tests, we use [Webdriverio](http://webdriver.io). For it to run locally, you need to install selenium standalone server, just follow [the guide](http://webdriver.io/guide.html) to do so.
 
 After you’ve installed and launched the selenium standalone server, run:
 
-```
-npm run test:acceptance:local
-```
+`npm run test:acceptance:local`
 
 ## CSS Guidelines
 
