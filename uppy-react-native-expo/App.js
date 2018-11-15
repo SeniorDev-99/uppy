@@ -2,15 +2,15 @@
 
 import React from 'react'
 import {
-  StyleSheet,
   Text,
   View,
   Button,
+  TextInput,
   TouchableOpacity,
   TouchableHighlight,
   Image } from 'react-native'
-import Uppy from '@uppy/core'
-import XHRUpload from '@uppy/xhr-upload'
+// import Uppy from '@uppy/core'
+// import XHRUpload from '@uppy/xhr-upload'
 import { ImagePicker, Permissions } from 'expo'
 import FilePicker from './file-picker.js'
 import testUploadFileWithTus from './tus-test.js'
@@ -28,35 +28,63 @@ export default class App extends React.Component {
       isFilePickerVisible: false
     }
 
+    this.isReactNative = (typeof navigator !== 'undefined' && 
+      typeof navigator.product === 'string' && 
+      navigator.product.toLowerCase() === 'reactnative')
+
     this.startUpload = this.startUpload.bind(this)
     this.selectPhotoTapped = this.selectPhotoTapped.bind(this)
-    this.addFileToUppy = this.addFileToUppy.bind(this)
+    this.addFile = this.addFile.bind(this)
     this.showFilePicker = this.showFilePicker.bind(this)
   }
 
-  componentDidMount () {
-    this.uppy = Uppy({ autoProceed: false, debug: true })
-    this.uppy.use(XHRUpload, {
-      // endpoint: 'http://192.168.1.7:7000/',
-      endpoint: 'http://api2.transloadit.com/',
-    })
-    // this.uppy.use(Tus, { endpoint: 'https://master.tus.io/files/' })
-    this.uppy.on('upload-progress', (file, progress) => {
-      this.setState({
-        progress: progress.bytesUploaded,
-        total: progress.bytesTotal
+  createAndUploadTextFileWithTus () {
+    const string = 'Hello, how are you doing? ' + Date.now()
+    Expo.FileSystem.writeAsStringAsync(Expo.FileSystem.documentDirectory + '/myfile.txt', string)
+      .then(() => {
+        const path = Expo.FileSystem.documentDirectory + '/myfile.txt'
+        const file = {
+          uri: path
+        }
+        testUploadFileWithTus(file)
+          .then((url) => {
+            this.setState({
+              status: `Upload successful: ${url}`
+            })
+          })
+          .catch((err) => {
+            this.setState({
+              status: `Error: ${err}`
+            })
+          })
       })
-    })
-    this.uppy.on('complete', (ev) => {
-      this.setState({
-        status: 'Upload complete ✅'
-      })
-      console.log('tadada!')
-      console.log(this.uppy.state.files)
-    })
   }
 
-  async addFileToUppy (file) {
+  componentDidMount () {
+    console.log('Is this React Native?', this.isReactNative)
+    this.createAndUploadTextFileWithTus()
+    // this.uppy = Uppy({ autoProceed: false, debug: true })
+    // this.uppy.use(XHRUpload, {
+    //   // endpoint: 'http://192.168.1.7:7000/',
+    //   endpoint: 'http://api2.transloadit.com/',
+    // })
+    // // this.uppy.use(Tus, { endpoint: 'https://master.tus.io/files/' })
+    // this.uppy.on('upload-progress', (file, progress) => {
+    //   this.setState({
+    //     progress: progress.bytesUploaded,
+    //     total: progress.bytesTotal
+    //   })
+    // })
+    // this.uppy.on('complete', (ev) => {
+    //   this.setState({
+    //     status: 'Upload complete ✅'
+    //   })
+    //   console.log('tadada!')
+    //   console.log(this.uppy.state.files)
+    // })
+  }
+
+  addFile (file) {
     console.log(file)
     var photo = {
       uri: file.uri,
@@ -64,7 +92,21 @@ export default class App extends React.Component {
       name: 'photo.jpg',
     }
 
+    this.setState({
+      status: 'Uploading...'
+    })
+
     testUploadFileWithTus(photo)
+      .then((url) => {
+        this.setState({
+          status: `Upload successful: ${url}`
+        })
+      })
+      .catch((err) => {
+        this.setState({
+          status: `Error: ${err}`
+        })
+      })
 
     // this.uppy.addFile({
     //   source: 'React Native',
@@ -74,53 +116,20 @@ export default class App extends React.Component {
     // })
   }
 
-  // uploadFileDirecrly (file) {
-  //     var photo = {
-  //       uri: file.uri,
-  //       type: file.type,
-  //       name: 'photo.jpg',
-  //     };
-
-  //     var data = new FormData();
-  //     data.append('photo', photo);
-
-  //     // Create the config object for the POST
-  //     // You typically have an OAuth2 token that you use for authentication
-  //     const config = {
-  //       method: 'POST',
-  //       headers: {
-  //         Accept: 'application/json',
-  //         'Content-Type': 'multipart/form-data;'
-  //       },
-  //       body: data
-  //     };
-
-  //     fetch('http://192.168.1.7:7000/', config)
-  //       .then(responseData => {
-  //         // Log the response form the server
-  //         // Here we get what we sent to Postman back
-  //         console.log(responseData);
-  //       })
-  //       .catch(err => {
-  //         console.log(err);
-  //       });
-  // }
-
   selectPhotoTapped () {
-    console.log('SELECT PHOTO')
+    console.log('Selecting photo...')
 
     Permissions.askAsync(Permissions.CAMERA_ROLL).then((isAllowed) => {
       if (!isAllowed) return
 
       ImagePicker.launchImageLibraryAsync({
-        base64: false
+        mediaTypes: 'All'
       })
         .then((result) => {
           console.log(result)
           if (!result.cancelled) {
             this.setState({ file: result })
-            // this.uploadFileDirecrly(result)
-            this.addFileToUppy(result)
+            this.addFile(result)
           }
         })
     })
@@ -174,7 +183,6 @@ export default class App extends React.Component {
         <SelectAndUploadFileWithUppy 
           state={this.state}
           selectPhotoTapped={this.selectPhotoTapped}
-          startUpload={this.startUpload} 
           showFilePicker={this.showFilePicker} />
         <FilePicker show={this.state.isFilePickerVisible} />
       </View>
@@ -197,14 +205,14 @@ function SelectAndUploadFileWithUppy (props) {
               source={{ uri: props.state.file.uri }} />
         }
       </TouchableOpacity>
-      <Text>Status: {props.status}</Text>
-      <Text>{props.progress} of {props.total}</Text>
-      <Button
+      <Text>Status: {props.state.status}</Text>
+      <Text>{props.state.progress} of {props.state.total}</Text>
+      {/* <Button
         onPress={props.startUpload}
         title="Start Upload"
         color="#841584"
         accessibilityLabel="Start uploading a file"
-      />
+      /> */}
       <TouchableHighlight
         onPress={() => {
           props.showFilePicker(true)
